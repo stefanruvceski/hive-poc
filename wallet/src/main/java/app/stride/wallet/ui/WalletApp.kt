@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
@@ -60,7 +61,9 @@ import app.stride.wallet.domain.FiscalParse
 import app.stride.wallet.data.NoQrPhotos
 import app.stride.wallet.model.LoyaltyCard
 import app.stride.wallet.model.Receipt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val TABS = listOf("receipts" to "Receipts", "cards" to "Cards")
 
@@ -177,6 +180,15 @@ fun WalletApp(open: OpenRequest, onHome: (() -> Unit)?) {
         }
     }
     fun importMani() = maniFile.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/vnd.ms-excel", "*/*"))
+    /** Every receipt in one ZIP (QR code + printed text each, and a CSV list), saved where the user picks. */
+    val zipFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) scope.launch {
+            val receipts = vm.data.value.receipts
+            val ok = withContext(Dispatchers.IO) { ReceiptZip.write(context, uri, receipts) }
+            toast(if (ok) "Saved ${receipts.size} receipt${if (receipts.size == 1) "" else "s"}." else "Couldn't save the receipts.")
+        }
+    }
+    fun exportZip() = zipFile.launch(app.stride.wallet.domain.ReceiptExport.zipName(java.time.LocalDate.now().toString()))
     var menu by remember { mutableStateOf(false) }
 
     LaunchedEffect(open.id) {
@@ -257,7 +269,7 @@ fun WalletApp(open: OpenRequest, onHome: (() -> Unit)?) {
                     if (tab == "receipts") {
                         IconButton(onClick = ::scanReceipt) { Icon(Icons.Filled.QrCodeScanner, "Scan a receipt", tint = WalletAccent) }
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More ways to add", tint = StrideColors.Dim) }
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More", tint = StrideColors.Dim) }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(text = { Text("Receipt without QR") }, leadingIcon = { Icon(Icons.Filled.CameraAlt, null) }, onClick = { menu = false; push("noqr") })
                                 DropdownMenuItem(text = { Text("Receipts from photos") }, leadingIcon = { Icon(Icons.Filled.Image, null) }, onClick = { menu = false; pickPhoto() })
@@ -265,6 +277,7 @@ fun WalletApp(open: OpenRequest, onHome: (() -> Unit)?) {
                                 DropdownMenuItem(text = { Text("Without QR · repair server") }, leadingIcon = { Icon(Icons.Filled.QrCodeScanner, null) }, onClick = { menu = false; push("noqr-list") })
                                 DropdownMenuItem(text = { Text("Paste a receipt link") }, leadingIcon = { Icon(Icons.Filled.Link, null) }, onClick = { menu = false; askLink = true })
                                 DropdownMenuItem(text = { Text("Import from Mani (CSV)") }, leadingIcon = { Icon(Icons.Filled.FileDownload, null) }, onClick = { menu = false; importMani() })
+                                if (d.receipts.isNotEmpty()) DropdownMenuItem(text = { Text("Export all receipts (ZIP)") }, leadingIcon = { Icon(Icons.Filled.FileUpload, null) }, onClick = { menu = false; exportZip() })
                             }
                         }
                     } else IconButton(onClick = { push("new-card") }) { Icon(Icons.Filled.Add, "Add a card", tint = WalletAccent) }

@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-15-wallet-receipts-zip",
+    "title": "All your receipts in one ZIP",
+    "items": [
+      {
+        "icon": "apps",
+        "text": "Wallet › Receipts › ⋯ › Export all receipts (ZIP) saves every receipt where you choose: a CSV list plus, for each receipt, its QR code as a picture and the receipt as printed."
+      }
+    ]
+  },
+  {
     "id": "2026-10-29-invest-history",
     "title": "Invest: your whole history",
     "items": [
